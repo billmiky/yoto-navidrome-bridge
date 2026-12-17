@@ -1,16 +1,16 @@
-# Copy to ./data/config.yaml and fill in the first four values.
+# Copy to ./data/config.yaml and fill in the first five values.
 
-# Audiobookshelf key. ABS 2.26+: Settings -> Users -> "API Keys" tab. Older ABS: Settings -> Users -> the user -> API Token.
-# Progress is saved to whichever ABS user owns this key, so use the account whose
-# "Continue listening" you want the Yoto to share: the one logged in on the phone.
-abs_url: http://192.168.1.20:13378          # your ABS server as this host reaches it
-abs_api_key: "paste-abs-api-key"
+# Navidrome: its address as this bridge reaches it, and a Navidrome login. Any user works; with
+# scrobble on, songs played on the Yoto are scrobbled to that user (and to Last.fm/ListenBrainz if it has them).
+navidrome_url: http://192.168.1.20:4533
+navidrome_user: "yoto"
+navidrome_password: "paste-navidrome-password"
 
 # How the Yotos reach this bridge's audio (/s/...). Every player uses the same URLs.
 # Players on this network: this host's LAN IP and port, as below. Not localhost, not a .local name.
 # Players on other networks: a public HTTPS address that forwards /s/ to this bridge, e.g.
 # https://yoto.example.com (see README "Publishing /s/ for players on other networks").
-public_url: http://192.168.1.20:8090
+public_url: http://192.168.1.20:8093
 
 # Yoto developer client id: dashboard.yoto.dev -> create app, type Public Client (no secret).
 # Add <public_url>/s/yoto-callback under Allowed Callback URLs, e.g.
@@ -18,22 +18,20 @@ public_url: http://192.168.1.20:8090
 yoto_client_id: "paste-yoto-client-id"
 
 # ---- optional ----
-# library_ids: [lib_xxxxxxxx]   # only show these ABS libraries on the phone page
 # yoto_redirect_uri: http://127.0.0.1:8787/callback   # only if you cannot use the default above; see README
-# chapter_tracks: true           # one Yoto track per chapter: the player's next/previous skip chapters
-# snap_cuts: true                # cuts inside a chapter (30-min parts, splits) move to the nearest pause
-# chapter_icons: true            # cover + chapter number on the Yoto's display (offline copies need the user:icons:manage scope)
-# offline_hours: 5               # how much of a book "Make offline" puts on the card (Yoto max 5)
+# scrobble: true                 # scrobble songs and report "now playing" to Navidrome
+# chapter_tracks: true           # one Yoto track per song: the player's next/previous skip songs
+# chapter_icons: true            # album cover + song number on the Yoto's display (offline copies need the user:icons:manage scope)
+# offline_hours: 5               # how much of an album "Make offline" puts on the card (Yoto max 5)
 # offline_whole_track_seconds: 0  # longest track of a whole-book/series offline copy in seconds (0 = just under 2 h,
                                   #   3300 keeps to Yoto's stated 60 min per track)
 # offline_max_mb: 0              # size limit for whole-book/series offline copies in MB (0 = none)
 # offline_parallel: 1            # offline copies made at once; more wait their turn (each one runs ffmpeg
-#                                # on the bridge's machine next to the cards streaming, and reads the whole book from ABS)
-# chapters_api_key: "key-of-an-ABS-user-who-may-edit-books"   # Chapters tab: needed if abs_api_key's user can't edit
-# audible_region: us            # Chapters tab: Audible store for chapter lists (us, uk, ca, au, de, fr, it, es, jp, in)
+#                                # on the bridge's machine next to the cards streaming)
 # ui_pin: "4321"                # PIN for making/changing cards on the phone page
-# bitrate_kbps: 64              # mono 64 kbps MP3 is plenty for speech
-# rewind_seconds: 5             # back up this much on every resume
+# bitrate_kbps: 128             # MP3 bitrate the Yotos receive
+# channels: 2                   # 1 = mono (half the data, fine for the Yoto Mini's speaker)
+# rewind_seconds: 2             # back up this much on every resume
 # warm_start_seconds: 30        # first seconds of each card kept encoded for a fast start (0 = off)
 
 # Push alerts when something breaks (README "Alerts when something breaks"):
@@ -56,7 +54,6 @@ yoto_client_id: "paste-yoto-client-id"
 # devices:
 #   y23xxxxxxxxx:
 #     name: Mini
-#     abs_api_key: "key-of-a-different-ABS-user"   # only if this player should use another ABS account
 #     ip: 192.168.1.51                             # optional, players on this network only: recognises the player before its first event
 #   y24xxxxxxxxx:
 #     name: Player

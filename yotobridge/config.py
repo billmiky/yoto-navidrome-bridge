@@ -25,6 +25,14 @@ class DeviceConfig:
 
 @dataclass
 class Config:
+    # Navidrome (Subsonic API): where the music comes from. Any Navidrome user works; scrobbles and
+    # "now playing" go to that user. Progress (where each album was left) is kept by the bridge.
+    navidrome_url: str = "http://navidrome:4533"
+    navidrome_user: str = ""
+    navidrome_password: str = ""
+    scrobble: bool = True             # songs played past their middle are scrobbled to Navidrome
+
+    # Not used with Navidrome; kept so code shared with the Audiobookshelf bridge keeps working.
     abs_url: str = "http://audiobookshelf:80"
     abs_api_key: str = ""
     # How the Yoto players reach this bridge. Use an IP address, not a .local/.lan name:
@@ -43,8 +51,8 @@ class Config:
     yoto_redirect_uri: str = ""
 
     # Audio the Yoto receives. Always constant-bitrate MP3 so byte offsets map to seconds.
-    bitrate_kbps: int = 64
-    channels: int = 1
+    bitrate_kbps: int = 128           # music: 128 kbps stereo (the ABS bridge's 64 kbps mono is for speech)
+    channels: int = 2
     sample_rate: int = 44100
 
     # UNVERIFIED POINT (b): how resume works.
@@ -60,7 +68,7 @@ class Config:
     # UNVERIFIED: format of the `uri` in card/start. yoto-api (used by Home Assistant) sends this.
     card_uri_format: str = "https://yoto.io/{card_id}"
 
-    rewind_seconds: int = 5           # back up a little on every resume, like most audiobook apps
+    rewind_seconds: int = 2           # back up a little on every resume, like most audiobook apps
     player_buffer_seconds: int = 20   # used only without MQTT (no position or pause events)
     sync_interval: int = 15           # seconds between progress writes to ABS
     # Faster card start: keep the first seconds of every card's audio, from where ABS has it, encoded
@@ -69,7 +77,7 @@ class Config:
     warm_refresh_seconds: int = 300   # how often to re-check ABS positions (listening on the phone moves them)
     chapter_tracks: bool = True       # one Yoto track per chapter, so the player's skip buttons move by chapter
     part_seconds: int = 1800          # track length for books without chapters
-    snap_cuts: bool = True            # cuts inside a chapter (parts, splits) move to the nearest pause
+    snap_cuts: bool = False           # cuts inside a chapter (parts, splits) move to the nearest pause
     chapter_icons: bool = True        # cover + chapter number on the Yoto's pixel display
     offline_hours: float = 5          # how much of the book "Make offline" copies (Yoto allows 5 h per card)
     offline_track_seconds: int = 3300  # longest uploaded track (Yoto allows 60 min); chapters are split to fit
@@ -101,6 +109,11 @@ class Config:
     devices: dict[str, DeviceConfig] = field(default_factory=dict)  # Yoto deviceId -> settings
 
     @property
+    def navidrome(self) -> bool:
+        """Music from Navidrome (the default of this fork); without a Navidrome login, books from ABS."""
+        return bool(self.navidrome_user)
+
+    @property
     def byterate(self) -> int:
         return self.bitrate_kbps * 1000 // 8
 
@@ -129,6 +142,7 @@ class Config:
 
 
 _ENV = {
+    "NAVIDROME_URL": "navidrome_url", "NAVIDROME_USER": "navidrome_user", "NAVIDROME_PASSWORD": "navidrome_password",
     "ABS_URL": "abs_url", "ABS_API_KEY": "abs_api_key", "PUBLIC_URL": "public_url",
     "LISTEN_PORT": "listen_port", "DATA_DIR": "data_dir", "YOTO_CLIENT_ID": "yoto_client_id",
     "YOTO_REDIRECT_URI": "yoto_redirect_uri", "RESUME_MODE": "resume_mode", "BITRATE_KBPS": "bitrate_kbps", "UI_PIN": "ui_pin",
@@ -160,6 +174,7 @@ def load(path: str | None = None) -> Config:
     cfg.identify_wait_seconds = float(cfg.identify_wait_seconds)
     cfg.alert_check_minutes = float(cfg.alert_check_minutes)
     cfg.abs_url = cfg.abs_url.rstrip("/")
+    cfg.navidrome_url = cfg.navidrome_url.rstrip("/")
     cfg.public_url = cfg.public_url.rstrip("/")
     if cfg.resume_mode not in ("server", "seconds_in"):
         raise SystemExit("resume_mode must be 'server' or 'seconds_in'")

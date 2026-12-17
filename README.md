@@ -1,19 +1,64 @@
-# Yoto ↔ Audiobookshelf bridge
+# Yoto ↔ Navidrome bridge
 
-A small service that runs next to Audiobookshelf (ABS) in Docker and makes your Yoto players play ABS books, with ABS as the only record of progress.
+Turn albums and playlists from your [Navidrome](https://www.navidrome.org) server into Yoto **Make Your Own** cards. The music streams from your server when the card is tapped; nothing is uploaded to Yoto unless you ask for an offline copy.
 
-- **Cards.** A MYO card points at an ABS book. Tap it and the Yoto plays from wherever that book was left, whether on the Yoto or on the ABS phone app. Pull it out and the position is saved in ABS.
-- **Phone.** A web page (save it to the home screen) lists "Continue listening" and the whole library. "▶ <player>" plays any book on that Yoto, no card needed, from the ABS position.
-- **Audio comes from your server.** The players fetch the audio from the bridge, on your LAN or through a public HTTPS address that serves only the audio ([players on other networks](#publishing-s-for-players-on-other-networks)). Nothing is uploaded to Yoto. Yoto's cloud is still used to look up which playlist a card belongs to and to carry play/pause commands and position reports (MQTT).
+A fork of [yoto-audiobookshelf-bridge](https://github.com/mylacc/yoto-audiobookshelf-bridge). The Yoto side (cards, MQTT control, pixel icons, offline copies, alerts) is unchanged; the library side talks to Navidrome's Subsonic API instead of Audiobookshelf.
 
-Status: early. Tested against fake ABS and fake Yoto servers (real ffmpeg audio) and connected to real Yoto players; the behaviours that only a real player can confirm are isolated behind config switches, see [Unverified points](#unverified-points-and-what-each-test-result-changes).
+- **A card per album or playlist.** Pick an album or playlist on the phone page, the bridge makes a Yoto playlist for it, you link a blank MYO card in the Yoto app. Each song is its own Yoto track, so the player's skip buttons move between songs and the display shows the album cover with the song number.
+- **An artist card.** Pick an album and choose *Everything by <artist>*: the card plays that artist's albums oldest first, carrying on from whichever album you are on.
+- **Resumes where it was left.** The bridge remembers where each album or playlist was left (Navidrome keeps no position per album) and the next tap continues there. Per card you can choose *Keeps its own place* instead of sharing that place with the phone page and other cards.
+- **Scrobbles.** Songs played past their middle are scrobbled to the Navidrome user (and on to Last.fm / ListenBrainz if that user has them), and the song playing shows under Navidrome's "now playing". `scrobble: false` turns this off.
+- **Re-point a card any time.** Cards → *Change album* swaps what a card plays without touching the Yoto app.
+- **Play without a card.** Library → album → *Play on <player>*.
 
+Audio reaches the players as constant-bitrate MP3 (128 kbps stereo by default), transcoded on the fly by ffmpeg from whatever format Navidrome holds.
 
-**Unofficial.** Not affiliated with or endorsed by Yoto. Works with Yoto via the official [developer API](https://yoto.dev). The repo ships no Yoto client id: each user registers their own app at [dashboard.yoto.dev](https://dashboard.yoto.dev) and accepts Yoto's [API Terms](https://yoto.dev/reference/terms-and-conditions/). Because the bridge uses the `family:devices:control` scope (to start and pause playback), Yoto will not verify the app, so its sign-in page shows an "unverified app" warning that you accept once. Yoto says such apps can still be used personally and shared.
+**Unofficial.** Not affiliated with Yoto or Navidrome. Uses Yoto's official [developer API](https://yoto.dev): you register your own Yoto app at [dashboard.yoto.dev](https://dashboard.yoto.dev) (see the Yoto client id step below). Only stream audio you have the right to use.
 
-**Your data.** Everything the bridge keeps is in `data/` on your own host: `config.yaml` (your ABS key and Yoto client id), `yoto_tokens.json` (your Yoto login, file mode 600) `state.json` (which card plays which book), `card_progress.json` (the place of cards that keep their own place instead of syncing with ABS) and `quiet.json` (the pauses found near track cuts, per book). It talks only to your Audiobookshelf server and to Yoto's API, login and MQTT services, plus the ntfy server you choose if you turn on alerts (the alert text names the problem and, for a failed card, the book); there is no telemetry. It uses the parent's Yoto account and ABS user and collects nothing about children. Only stream audio you have the right to use.
+## Setup (Navidrome)
+
+1. **Navidrome login.** Any Navidrome user works; a separate `yoto` user keeps the kids' scrobbles apart from yours.
+2. **Yoto client id.** At [dashboard.yoto.dev](https://dashboard.yoto.dev) create a **Public Client** app with the scopes `user:content:manage`, `family:devices:view`, `family:devices:control`, `offline_access` and `user:icons:manage`, and add `<public_url>/s/yoto-callback` under **Allowed Callback URLs**. If you already run the Audiobookshelf bridge, you can reuse its client id: just add this bridge's callback URL to the same app.
+3. **Config and start:**
+   ```sh
+   mkdir -p data && cp config.example.yaml data/config.yaml
+   # edit data/config.yaml: navidrome_url, navidrome_user, navidrome_password, public_url, yoto_client_id
+   docker compose up -d --build
+   docker compose logs -f        # expect "Navidrome reachable at … as <user>"
+   ```
+4. **Connect Yoto.** Open `http://<host-ip>:8093` on your phone → **Connect Yoto** → sign in. The bridge makes one "Navidrome on <player>" playlist per player for *▶ <player>*; leave those alone.
+5. **Make a card.** Cards → **New card** → pick an album or playlist, then in the Yoto app: Make Your Own → the new playlist → ⋮ → Link to a card → put a blank MYO card in the player. Or **Reuse a MYO card** to point a card you already have at an album, no re-linking.
+
+`public_url` must be reachable by the players: the host's LAN address (`http://<host-ip>:8093`) for players at home, or a public HTTPS address that forwards only `/s/` to the bridge for players elsewhere (see [Publishing /s/](#publishing-s-for-players-on-other-networks)).
+
+### What the phone page shows
+
+| Library tab | What it lists |
+|---|---|
+| Recently added | albums, newest first |
+| Albums A-Z | albums by name |
+| Artists | albums grouped by artist |
+| Starred | albums starred in Navidrome |
+| Playlists | your Navidrome playlists |
+
+The Audiobookshelf bridge's Chapters tab (Audible chapter lists) and *Move an old card* are audiobook features and are not offered here.
+
+### Differences from the Audiobookshelf bridge
+
+| | Audiobookshelf bridge | This fork |
+|---|---|---|
+| Library | ABS books, series, collections | Navidrome albums, artists, playlists |
+| One Yoto track per | chapter | song |
+| Where a card was left | saved in ABS | saved by the bridge (`data/navidrome_progress.json`) |
+| Listening history | ABS listening sessions | Navidrome scrobbles |
+| Audio | 64 kbps mono | 128 kbps stereo (`bitrate_kbps`, `channels`) |
+| Resume rewind | 5 s | 2 s |
+
+If `navidrome_user` is left empty and `abs_url` / `abs_api_key` are set, the bridge still runs against Audiobookshelf as before (the phone page wording stays musical).
 
 ---
+
+The rest of this README is the upstream documentation. It describes the shared machinery in audiobook terms: read "book" as album or playlist, "chapter" as song, "series" as artist, and "ABS position" as the place the bridge saved.
 
 ## How it works
 

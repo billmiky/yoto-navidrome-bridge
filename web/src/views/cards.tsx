@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BookmarkCheck, Clock, CloudDownload, CloudUpload, CloudOff, Gauge, Layers, Library as LibraryIcon, Plane, Plus, Recycle, RefreshCw, Trash2, TriangleAlert, Wifi } from "lucide-react"
+import { BookmarkCheck, Clock, CloudDownload, CloudUpload, CloudOff, Gauge, Layers, Library as LibraryIcon, Plane, Plus, Recycle, RefreshCw, Trash2, TriangleAlert, Wifi } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -14,7 +14,6 @@ import type { Picked } from "@/lib/actions"
 import { api, errorText, hms, SPEEDS, speedLabel } from "@/lib/api"
 import type { CardSlot, Choice, IconSettings, Status } from "@/types"
 import { Empty, ListSkeleton } from "@/views/continue"
-import { TransferSheet } from "@/views/transfer"
 
 type Playlist = { cardId: string; title: string; bridge?: boolean }
 
@@ -88,12 +87,12 @@ export function CardsView(props: {
   }
 
   const startNewCard = async () => {
-    const p = await pickBook("Pick the book (or a book of the series or collection) for the new card")
+    const p = await pickBook("Pick the album or playlist for the new card")
     if (p) newCard(p.choice)
   }
 
   const reassign = async (slot: string) => {
-    const p = await pickBook("Pick the new book (or a book of the series or collection) for this card")
+    const p = await pickBook("Pick the new album or playlist for this card")
     if (p) run(() => api(`/api/cards/${slot}`, { method: "PUT", body: p.choice }), `Card now plays ${p.label}`)
   }
 
@@ -107,7 +106,7 @@ export function CardsView(props: {
     }
     openSheet({
       title: "Reuse a MYO card",
-      description: "Pick the playlist your card is linked to. Its current audio will be replaced by a stream from Audiobookshelf; the card itself keeps working, no re-linking.",
+      description: "Pick the playlist your card is linked to. Its current audio will be replaced by a stream from Navidrome; the card itself keeps working, no re-linking.",
       body: (
         <div className="flex flex-col gap-2 pb-2">
           {lists.length ? (
@@ -129,69 +128,22 @@ export function CardsView(props: {
 
   const repurposePick = async (p: Playlist) => {
     closeSheet()
-    const picked = await pickBook(`Pick the book (or a book of the series or collection) for “${p.title}”`)
+    const picked = await pickBook(`Pick the album or playlist for “${p.title}”`)
     if (!picked) return
     const ok = await confirm({
       title: `Replace “${p.title}”?`,
-      description: `The playlist's current audio is removed from your Yoto account and the card will play “${picked.label}” from Audiobookshelf instead.`,
+      description: `The playlist's current audio is removed from your Yoto account and the card will play “${picked.label}” from Navidrome instead.`,
       action: "Replace and use this card",
       destructive: true,
     })
     if (ok) run(() => api("/api/cards/convert", { method: "POST", body: { ...picked.choice, yoto_card_id: p.cardId, confirm: true } }), "Card ready")
   }
 
-  // An old MYO card with uploaded audio: save the listener's place to ABS, then make it a series card
-  const moveOldCard = async () => {
-    let lists: Playlist[]
-    try {
-      lists = (await api<Playlist[]>("/api/yoto/playlists")).filter((p) => !p.bridge)
-    } catch (e) {
-      toast.error(errorText(e))
-      return
-    }
-    openSheet({
-      title: "Move an old card to Audiobookshelf",
-      description: "Pick the old card's playlist. Its place is saved to Audiobookshelf and a new card is made; the old one stays as it is.",
-      body: (
-        <div className="flex flex-col gap-2 pb-2">
-          {lists.length ? (
-            lists.map((p) => (
-              <Button key={p.cardId} variant="secondary" className="justify-start" onClick={() => moveOldCardPick(p)}>
-                {p.title}
-              </Button>
-            ))
-          ) : (
-            <p className="text-sm text-muted-foreground">No MYO playlists found.</p>
-          )}
-          <Button variant="ghost" onClick={closeSheet}>
-            Cancel
-          </Button>
-        </div>
-      ),
-    })
-  }
-
-  const moveOldCardPick = (p: Playlist) =>
-    openSheet({
-      title: `Move “${p.title}”`,
-      body: (
-        <TransferSheet
-          key={p.cardId}
-          cardId={p.cardId}
-          onChanged={reload}
-          onClose={() => {
-            closeSheet()
-            reload()
-          }}
-        />
-      ),
-    })
-
   const makeOffline = (card: CardSlot) =>
     openSheet({
       title: "Make an offline copy?",
       description:
-        "Copy the book onto the card as regular Yoto tracks, so it plays without internet. Until you press “Back to streaming”, the card plays the copy and its position is synced to Audiobookshelf whenever the Yoto is online.",
+        "Copy the album onto the card as regular Yoto tracks, so it plays without internet. Until you press “Back to streaming”, the card plays the copy and its place is saved whenever the Yoto is online.",
       body: (
         <OfflineSheet
           speed={card.speed || 1}
@@ -208,7 +160,7 @@ export function CardsView(props: {
   const goOnline = async (slot: string) => {
     const ok = await confirm({
       title: "Back to streaming?",
-      description: "The card will resume from Audiobookshelf's position on the next tap, and stop working without internet.",
+      description: "The card will stream from Navidrome again on the next tap, and stop working without internet.",
       action: "Back to streaming",
     })
     if (ok) run(() => api(`/api/cards/${slot}/online`, { method: "POST" }), "Card streams again")
@@ -224,8 +176,8 @@ export function CardsView(props: {
     run(
       () => api(`/api/cards/${slot}/own-place`, { method: "PUT", body: { own_place } }),
       own_place
-        ? "This card keeps its own place now; Audiobookshelf won't hear where it got to"
-        : "This card follows Audiobookshelf again",
+        ? "This card keeps its own place now"
+        : "This card shares its place again",
     )
 
   const chooseIcon = (card: CardSlot) =>
@@ -267,9 +219,6 @@ export function CardsView(props: {
           <Recycle /> Reuse a MYO card
         </Button>
       </div>
-      <Button variant="outline" className="self-start" onClick={moveOldCard}>
-        <ArrowRightLeft /> Move an old card (keeps the place)
-      </Button>
       {cards && <OfflineSummary cards={cards} />}
       {error ? (
         <Empty>{error}</Empty>
@@ -286,12 +235,12 @@ export function CardsView(props: {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 {c.series_id && (c.group_kind === "collection" ? <LibraryIcon className="size-4 shrink-0" /> : <Layers className="size-4 shrink-0" />)}
-                <p className="truncate font-medium">{c.series_id ? c.series_name : c.title || "No book assigned"}</p>
+                <p className="truncate font-medium">{c.series_id ? c.series_name : c.title || "Nothing assigned"}</p>
               </div>
               {c.series_id && (
                 <p className="truncate text-sm text-muted-foreground">
                   <Badge variant="secondary" className="mr-1">
-                    {c.group_kind === "collection" ? "Collection" : "Series"}
+                    {c.group_kind === "collection" ? "Collection" : "Artist"}
                   </Badge>
                   now on: {c.title}
                 </p>
@@ -300,7 +249,7 @@ export function CardsView(props: {
               <OfflineLine card={c} />
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <Button size="sm" variant="outline" onClick={() => reassign(c.slot)}>
-                  Change book
+                  Change album
                 </Button>
                 {c.item_id &&
                   (c.offline && c.offline.status !== "failed" ? (
@@ -355,16 +304,16 @@ function OfflineSheet({
       value: "next",
       title: "Next 5 hours",
       text: group
-        ? "From where it was left, running on into the next books."
-        : "From where it was left, cut at chapters.",
+        ? "From where it was left, running on into the next albums."
+        : "From where it was left, one song per track.",
     },
-    { value: "book", title: "Whole book", text: "One chapter per track, from the start of the book." },
+    { value: "book", title: "Whole album", text: "One song per track, from the start of the album." },
   ]
   if (group)
     modes.push({
       value: "series",
       title: `Whole ${group}`,
-      text: "Every book from book 1 to the end, each track as long as it takes to fit in 99 tracks. The Yoto still starts where the listener is.",
+      text: "Every album, oldest first, each track as long as it takes to fit in 99 tracks. The Yoto still starts where the listener is.",
     })
   return (
     <div className="flex flex-col gap-3 pb-2 text-sm">
@@ -404,11 +353,11 @@ function OfflineSheet({
       <p className="text-muted-foreground">
         The speed is built into the copy and can't be changed on the Yoto.{" "}
         {mode === "next"
-          ? speed !== 1 && `At ${speedLabel(speed)} the 5 hours hold about ${bookHours} hours of the book.`
+          ? speed !== 1 && `At ${speedLabel(speed)} the 5 hours hold about ${bookHours} hours of the album.`
           : ""}
       </p>
       <p className="text-muted-foreground">
-        This uploads that audio to Yoto.{mode !== "next" && " On the first play the Yoto is moved on to where the book was left."}
+        This uploads that audio to Yoto.{mode !== "next" && " On the first play the Yoto is moved on to where the album was left."}
       </p>
       <Button onClick={() => onStart(speed, mode)}>
         <CloudDownload /> Make offline
@@ -448,7 +397,7 @@ function CardPlace({ ownPlace, onChange }: { ownPlace: boolean; onChange: (v: bo
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="abs">Syncs with Audiobookshelf</SelectItem>
+        <SelectItem value="abs">Shares its place</SelectItem>
         <SelectItem value="own">Keeps its own place</SelectItem>
       </SelectContent>
     </Select>
@@ -530,7 +479,7 @@ function OfflineLine({ card }: { card: CardSlot }) {
     )
   const span =
     o.mode === "book"
-      ? "whole book"
+      ? "whole album"
       : o.mode === "series"
         ? `${o.from_title} to the end${o.to_title && o.to_title !== o.from_title ? ` of ${o.to_title}` : ""}${
             o.books_left_off ? ` (${o.books_left_off} more didn't fit)` : ""

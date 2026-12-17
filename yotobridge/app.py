@@ -15,6 +15,7 @@ import aiohttp
 from aiohttp import web
 
 from .abs_client import ABSClient, ABSError
+from .navidrome_client import NavidromeClient
 from .alerts import Alerts
 from . import chapter_api
 from . import transfer
@@ -45,7 +46,13 @@ class Bridge:
         self.cfg = cfg
         self.http = http
         self.store = Store(cfg.data_dir)
-        self.abs = Sources(ABSClient(http, cfg.abs_url, cfg.abs_api_key), LocalProgress(cfg.data_dir))
+        if cfg.navidrome:
+            source = NavidromeClient(http, cfg.navidrome_url, cfg.navidrome_user, cfg.navidrome_password,
+                                     cfg.data_dir, scrobble=cfg.scrobble)
+        else:                                    # the Audiobookshelf bridge this was forked from
+            source = ABSClient(http, cfg.abs_url, cfg.abs_api_key)
+        self.abs = Sources(source, LocalProgress(cfg.data_dir))
+        self.source_name = "Navidrome" if cfg.navidrome else "Audiobookshelf"
         self.encoder = Encoder(cfg.bitrate_kbps, cfg.channels, cfg.sample_rate)
         self.quiet = QuietSpots(cfg.data_dir)
         self.auth = YotoAuth(http, cfg.yoto_client_id, cfg.yoto_login, cfg.yoto_api,
@@ -333,6 +340,7 @@ class Bridge:
             if ids:
                 await self.control.connect(ids)
             self.last_error = ""
+            self.alerts.clear("yoto", "mqtt")       # signed in: don't keep showing "never made" until the next check
             self.offline.resume_interrupted()        # copies a restart cut short carry on
         except YotoNotLoggedIn:
             pass
@@ -345,7 +353,7 @@ class Bridge:
         title = (slot.series_name or slot.title) if slot.kind == "card" else slot.yoto_title
         cover_url = await self.cover_for_yoto(slot.item_id) if (cover and slot.kind == "card" and slot.item_id) else None
         description = ("" if slot.kind == "card" else
-                       "Used by the Yoto bridge to play any Audiobookshelf book on this player. No card needed.")
+                       f"Used by the Yoto bridge to play anything from {self.source_name} on this player. No card needed.")
         if self.chapter_mode(slot):
             segs = await self.build_layout(slot)
             lid = chapter_tracks.store_layout(slot, segs)
@@ -364,7 +372,7 @@ class Bridge:
         slot.yoto_card_id = await self.yoto.save_stream_playlist(
             title, self.stream_url(slot.slot), card_id=slot.yoto_card_id or None, cover_url=cover_url,
             description="" if slot.kind == "card" else
-            "Used by the Yoto bridge to play any Audiobookshelf book on this player. No card needed.",
+            f"Used by the Yoto bridge to play anything from {self.source_name} on this player. No card needed.",
             icon_url=self.icon_url(slot.slot) or None)
         slot.yoto_title, slot.stream_url, slot.icon_url = title, self.stream_url(slot.slot), self.icon_url(slot.slot)
         self.store.save()
@@ -391,7 +399,7 @@ class Bridge:
         if slot and slot.yoto_card_id:
             return slot
         slot = slot or self.store.new_slot("remote", device_id=device_id)
-        slot.yoto_title = f"Audiobookshelf on {name}"
+        slot.yoto_title = f"{self.source_name} on {name}"
         await self.save_playlist(slot)
         return slot
 
@@ -643,7 +651,7 @@ async def _respond(request, br: Bridge, slot, opener, head_length) -> web.Stream
         pb, start_sec = await opener(start_byte)
     except ABSError as e:
         log.error("ABS refused playback: %s", e)
-        br.alerts.play_failed(slot.series_name or slot.title or slot.yoto_title or slot.slot, f"Audiobookshelf refused it: {e}")
+        br.alerts.play_failed(slot.series_name or slot.title or slot.yoto_title or slot.slot, f"{br.source_name} refused it: {e}")
         raise web.HTTPBadGateway(text=str(e))
     except Exception as e:
         log.exception("could not start %s", slot.slot)
@@ -933,7 +941,7 @@ async def api_seek(request):
     elif action == "fwd30":
         target = min(max(0.0, duration - 5), at + 30)
     elif not spans:
-        raise web.HTTPConflict(text="This book has no chapters in Audiobookshelf.")
+        raise web.HTTPConflict(text="This album has no songs.")
     else:
         i = chapter_tracks.index_at(spans, at)
         if action == "prev":
@@ -1448,6 +1456,9 @@ def make_app(br: Bridge) -> web.Application:
     r.add_post("/api/ai/claude", api_ai_claude)
     r.add_delete("/api/cards/{slot}/icon/ai", api_card_ai_pictures)
     r.add_delete("/api/cards/{slot}", api_card_delete)
-    chapter_api.register(app, br, require_pin)
-    transfer.register(app, br, require_pin, _point_card)
+    # Audiobookshelf only: the Chapters tab (Audible chapter lists) and "Move an old card" (matches
+    # uploaded audiobook tracks to ABS books).
+    if not br.cfg.navidrome:
+        chapter_api.register(app, br, require_pin)
+        transfer.register(app, br, require_pin, _point_card)
     return app

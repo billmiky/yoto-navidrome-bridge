@@ -84,10 +84,13 @@ class Alerts:
             await self.br.abs.libraries()
         except ABSError as e:
             if e.status in (401, 403):
+                if self.cfg.navidrome:
+                    return f"Navidrome refused the bridge's login ({e.status}). Check navidrome_user and navidrome_password in config.yaml."
                 return f"Audiobookshelf refused the bridge's API key ({e.status}). Make a new key and put it in config.yaml."
-            return f"Audiobookshelf answered with an error: {e}"
+            return f"{self.br.source_name} answered with an error: {e}"
         except Exception as e:
-            return f"Audiobookshelf is not answering at {self.cfg.abs_url} ({type(e).__name__}: {e})."
+            url = self.cfg.navidrome_url if self.cfg.navidrome else self.cfg.abs_url
+            return f"{self.br.source_name} is not answering at {url} ({type(e).__name__}: {e})."
         return None
 
     async def _check_yoto(self) -> str | None:
@@ -148,6 +151,12 @@ class Alerts:
                     self.alerted.discard(name)
                 self.fails.pop(name, None)
                 self.messages.pop(name, None)
+
+    def clear(self, *names: str):
+        """Forget problems that are known to be fixed (e.g. right after a Yoto sign-in)."""
+        for name in names:
+            self.fails.pop(name, None)
+            self.messages.pop(name, None)
 
     async def run(self):
         await asyncio.sleep(60)                     # let Yoto and MQTT connect after a restart

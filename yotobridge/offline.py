@@ -293,7 +293,7 @@ class OfflineManager:
                 why = str(e) or type(e).__name__
                 log.warning("offline copy of %s: %s; trying again in %.0f min (%d tracks uploaded are kept)",
                             slot.series_name or slot.title, why, wait / 60, have)
-                slot.offline["step"] = (f"waiting, Audiobookshelf or the network went away ({why[:120]}); "
+                slot.offline["step"] = (f"waiting, Navidrome or the network went away ({why[:120]}); "
                                         f"trying again in {wait / 60:.0f} min")
                 self.br.store.save()
                 await asyncio.sleep(wait)

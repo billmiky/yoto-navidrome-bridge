@@ -70,8 +70,9 @@ class Encoder:
             length = min(t_end, end) - max(t.start, start)
             args = [self.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin"]
             if t.url.startswith("http"):
-                args += ["-headers", f"Authorization: {auth_header}\r\n",
-                         "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+                if auth_header:
+                    args += ["-headers", f"Authorization: {auth_header}\r\n"]
+                args += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
             if seek > 0.05:
                 args += ["-ss", f"{seek:.3f}"]
             args += ["-i", t.url, "-t", f"{length / speed:.3f}"]

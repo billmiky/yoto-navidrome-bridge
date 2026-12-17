@@ -345,7 +345,8 @@ async def env(audio_dir, tmp_path):
         cfg = Config(abs_url=str(abs_srv.make_url("")), abs_api_key=KEY, public_url="http://bridge.test:8080",
                      data_dir=str(tmp_path), yoto_client_id="cid", yoto_api=str(yoto_srv.make_url("")),
                      yoto_login=str(yoto_srv.make_url("")).rstrip("/"),
-                     sync_interval=15, **{"chapter_tracks": False, **overrides})
+                     sync_interval=15, **{"chapter_tracks": False, "bitrate_kbps": 64, "channels": 1,
+                                             "rewind_seconds": 5, "snap_cuts": True, **overrides})
         http = aiohttp.ClientSession()
         control = FakeControl()
         br = Bridge(cfg, http, control_factory=lambda: control)

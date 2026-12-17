@@ -1,13 +1,13 @@
-# Run next to Audiobookshelf. If ABS is in another compose project, either put both on one
-# Docker network and use abs_url: http://audiobookshelf:80, or use the host's LAN IP and ABS's port.
+# Runs next to Navidrome. The bridge reaches Navidrome at navidrome_url in data/config.yaml: if both are in
+# one compose project or on one Docker network, http://navidrome:4533 works; otherwise use the host's LAN IP.
 services:
-  yoto-bridge:
+  yoto-navidrome-bridge:
     build: .
-    container_name: yoto-bridge
+    container_name: yoto-navidrome-bridge
     restart: unless-stopped
     ports:
-      - "8090:8080"          # host port 8090 -> bridge 8080 in the container. Phone page: http://<host-ip>:8090
-                             # Yotos fetch audio from public_url (LAN, or a public address forwarding /s/; see README).
+      - "8093:8080"          # phone page: http://<host-ip>:8093. Yotos fetch audio from public_url (see README).
     volumes:
-      - ./data:/data         # config.yaml, Yoto login tokens, card assignments
-    stop_grace_period: 20s   # time to write final positions to ABS on shutdown
+      - ./data:/data         # config.yaml, Yoto login tokens, card assignments, where each album was left
+    stop_grace_period: 20s   # time to save final positions on shutdown
+    network_mode: bridge     # Docker's default network (Navidrome's here); reach Navidrome by the host's IP

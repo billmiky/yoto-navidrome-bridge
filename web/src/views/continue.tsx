@@ -18,7 +18,7 @@ export function ContinueView({ devices, refresh }: { devices: Device[]; refresh:
   }, [])
   if (error) return <Empty>{error}</Empty>
   if (!items) return <ListSkeleton />
-  if (!items.length) return <Empty>Nothing in progress. Pick a book in Library.</Empty>
+  if (!items.length) return <Empty>Nothing in progress. Pick an album or playlist in Library.</Empty>
   return (
     <div className="flex flex-col gap-3">
       {items.map((b) => (

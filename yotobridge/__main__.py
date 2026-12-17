@@ -19,15 +19,15 @@ async def main():
     cfg = config.load()
     if not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg not found on PATH")
-    if not cfg.abs_api_key:
-        raise SystemExit("abs_api_key is not set (config.yaml or ABS_API_KEY)")
+    if not cfg.navidrome_user and not cfg.abs_api_key:
+        raise SystemExit("navidrome_user and navidrome_password are not set (config.yaml or NAVIDROME_USER/NAVIDROME_PASSWORD)")
     async with aiohttp.ClientSession() as http:
         br = Bridge(cfg, http)
         try:
-            libs = await br.abs.libraries()
-            log.info("ABS reachable at %s, %d book librar%s visible", cfg.abs_url, len(libs), "y" if len(libs) == 1 else "ies")
+            await br.abs.libraries()
+            log.info("Navidrome reachable at %s as %s", cfg.navidrome_url, cfg.navidrome_user)
         except Exception as e:
-            log.error("Cannot reach ABS at %s: %s", cfg.abs_url, e)
+            log.error("Cannot reach Navidrome at %s: %s", cfg.navidrome_url, e)
         # listen first: connecting to Yoto (and refreshing playlists) takes a few seconds
         runner = web.AppRunner(make_app(br))
         await runner.setup()

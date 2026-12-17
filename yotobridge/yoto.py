@@ -190,7 +190,7 @@ class YotoAPI:
         body: dict = {
             "title": title,
             "content": {"chapters": [chapter]},
-            "metadata": {"description": description or "Streams from Audiobookshelf via the Yoto bridge"},
+            "metadata": {"description": description or "Streams from your server via the Yoto bridge"},
         }
         if cover_url:
             body["metadata"]["cover"] = {"imageL": cover_url}
@@ -223,7 +223,7 @@ class YotoAPI:
                     track["display"] = chapter["display"] = {"iconUrl16x16": t["icon_url"]}
                 chapters.append(chapter)
             b: dict = {"title": title, "content": {"chapters": chapters},
-                       "metadata": {"description": description or "Streams from Audiobookshelf via the Yoto bridge"}}
+                       "metadata": {"description": description or "Streams from your server via the Yoto bridge"}}
             if cover_url:
                 b["metadata"]["cover"] = {"imageL": cover_url}
             if card_id:

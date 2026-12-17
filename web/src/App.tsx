@@ -1,4 +1,4 @@
-import { BookHeadphones, CreditCard, Library as LibraryIcon, ListOrdered } from "lucide-react"
+import { CreditCard, Library as LibraryIcon, Music } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -11,16 +11,14 @@ import { api, errorText } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import type { Book, Choice, Status } from "@/types"
 import { CardsView } from "@/views/cards"
-import { ChaptersView } from "@/views/chapters"
 import { ContinueView } from "@/views/continue"
 import { LibraryView, type Pick } from "@/views/library"
 
-type Tab = "continue" | "library" | "cards" | "chapters"
+type Tab = "continue" | "library" | "cards"
 const TABS: { id: Tab; label: string; icon: typeof LibraryIcon }[] = [
-  { id: "continue", label: "Continue", icon: BookHeadphones },
+  { id: "continue", label: "Continue", icon: Music },
   { id: "library", label: "Library", icon: LibraryIcon },
   { id: "cards", label: "Cards", icon: CreditCard },
-  { id: "chapters", label: "Chapters", icon: ListOrdered },
 ]
 
 export default function App() {
@@ -94,10 +92,10 @@ export default function App() {
         body: (
           <div className="flex flex-col gap-3 pb-2 text-sm">
             <p>
-              Make Your Own → find the playlist with this {group || "book"}'s name → ⋮ → Link to a card → put a blank MYO card in a player.
+              Make Your Own → find the playlist with this {group === "series" ? "artist" : group || "album"}'s name → ⋮ → Link to a card → put a blank MYO card in a player.
             </p>
             <p className="text-muted-foreground">
-              After that the card plays {group ? `the ${group} in order, from whichever book you are on,` : "this book"} from wherever you left off.
+              After that the card plays {group ? "the albums in order, from whichever one you are on," : "this album"} from wherever you left off.
             </p>
             <Button
               onClick={() => {
@@ -118,7 +116,7 @@ export default function App() {
   return (
     <div className="min-h-svh bg-background pb-[calc(4.5rem+env(safe-area-inset-bottom))] text-foreground">
       <header className="sticky top-0 z-10 border-b bg-background/95 px-4 pt-3 pb-2 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <h1 className="mb-2 text-lg font-semibold tracking-tight">Yoto Bridge</h1>
+        <h1 className="mb-2 text-lg font-semibold tracking-tight">Yoto ↔ Navidrome</h1>
         <Players devices={devices} refresh={refresh} speeds={status?.speeds} />
       </header>
       {status && <Banners status={status} refresh={refresh} />}
@@ -126,7 +124,6 @@ export default function App() {
         {tab === "continue" && <ContinueView devices={devices} refresh={refresh} />}
         {tab === "library" && <LibraryView devices={devices} refresh={refresh} pick={pick} newCard={newCard} />}
         {tab === "cards" && <CardsView key={cardsKey} pickBook={pickBook} newCard={newCard} reload={() => setCardsKey((k) => k + 1)} />}
-        {tab === "chapters" && <ChaptersView />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t bg-background pb-[env(safe-area-inset-bottom)]">
         {TABS.map(({ id, label, icon: Icon }) => (

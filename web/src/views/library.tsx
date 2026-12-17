@@ -88,7 +88,7 @@ export function LibraryView(props: {
   }, [books, pick, devices])
 
   if (error) return <Empty>{error}</Empty>
-  if (libs && !libs.length) return <Empty>No book libraries visible to this ABS user</Empty>
+  if (libs && !libs.length) return <Empty>Navidrome is not answering, or refused the bridge's login</Empty>
   return (
     <div className="flex flex-col gap-3">
       {pick && (
@@ -118,16 +118,16 @@ export function LibraryView(props: {
         )}
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" placeholder="Search books" className="pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <Input type="search" placeholder="Search albums" className="pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
       {!books && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
-          {slow ? "Audiobookshelf is slow to answer, still waiting…" : debounced ? "Searching…" : "Loading books…"}
+          {slow ? "Navidrome is slow to answer, still waiting…" : debounced ? "Searching…" : "Loading…"}
         </p>
       )}
-      {searchError ? <Empty>{searchError}</Empty> : books && !books.length ? <Empty>No books found</Empty> : <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">{grid}</div>}
+      {searchError ? <Empty>{searchError}</Empty> : books && !books.length ? <Empty>Nothing found</Empty> : <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">{grid}</div>}
     </div>
   )
 }
@@ -152,7 +152,7 @@ function BookActions(props: { book: Book; devices: Device[]; refresh: () => void
         </Button>
       ))}
       <Button variant="secondary" onClick={() => newCard({ item_id: book.id })}>
-        <Plus /> Make a new card for this book
+        <Plus /> Make a new card for this
       </Button>
       {groups.map((g) => (
         <Button key={`${g.kind}:${g.id}`} variant="secondary" className="h-auto whitespace-normal py-2.5" onClick={() => newCard(groupChoice(g))}>

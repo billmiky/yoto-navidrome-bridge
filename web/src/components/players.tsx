@@ -75,7 +75,7 @@ export function Players({ devices, refresh, speeds = SPEEDS }: { devices: Device
           )}
           {d.now_playing && (
             <div className="flex gap-1.5">
-              <Button size="icon" variant="ghost" className="size-8" onClick={() => seek("prev", d.id)} aria-label="Previous chapter">
+              <Button size="icon" variant="ghost" className="size-8" onClick={() => seek("prev", d.id)} aria-label="Previous song">
                 <SkipBack />
               </Button>
               <Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => seek("back30", d.id)} aria-label="Back 30 seconds">
@@ -84,7 +84,7 @@ export function Players({ devices, refresh, speeds = SPEEDS }: { devices: Device
               <Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => seek("fwd30", d.id)} aria-label="Forward 30 seconds">
                 30 <RotateCw />
               </Button>
-              <Button size="icon" variant="ghost" className="size-8" onClick={() => seek("next", d.id)} aria-label="Next chapter">
+              <Button size="icon" variant="ghost" className="size-8" onClick={() => seek("next", d.id)} aria-label="Next song">
                 <SkipForward />
               </Button>
             </div>
